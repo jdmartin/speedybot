@@ -161,7 +161,7 @@ if (process.env.NEWCOMER_ENABLED === 'true') {
 
             if (welcomeChannel) {
                 welcomeChannel.send(
-                    `Welcome, <@${member.id}>! Please use the /newcomer command to tell us about yourself, and we'll update your permissions shortly.`
+                    `Welcome, <@${member.id}>! You **must** use the /newcomer command (type /newcomer) so we can get your permissions sorted. Access will be _severely_ restricted until then.`
                 );
             }
 
