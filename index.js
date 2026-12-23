@@ -1,6 +1,6 @@
 //Libraries
 import { ActivityType, InteractionType, MessageFlags } from "discord.js";
-import { scheduleJob } from "node-schedule";
+import { Cron } from "croner";
 import { CreateDatabase, DatabaseTools } from "./utils/speedydb.js";
 import { DataDisplayTools } from "./utils/attendance.js";
 
@@ -50,41 +50,39 @@ const dbclean = new AttendanceDatabaseCleanup();
 const apiDBTools = new ApiDatabaseCleanup();
 const TZ = process.env.TZ || 'UTC';
 
+function schedule(label, envVar, task) {
+    const job = new Cron(getCron(envVar), {
+        timezone: TZ,
+        protect: true,
+        catch: (err) => console.error(`${label} failed:`, err),
+    }, task);
+    console.log(`Next scheduled ${label}:`, job.nextRun()?.toString());
+}
+
 function scheduleJobsAfterReady() {
     console.log('Scheduling jobs 10s after client is ready...');
 
-    // --- DB Cleanup ---
-    const cronCleanup = getCron('CRON_DB_CLEANUP_TIME');
-    const jobCleanup = scheduleJob({ rule: cronCleanup, tz: TZ }, () => {
+    schedule('DB cleanup', 'CRON_DB_CLEANUP_TIME', () => {
         console.log('DB cleanup fired at:', new Date());
         dbclean.cleanAbsences();
         dbclean.cleanMessages();
     });
-    console.log('Next scheduled DB cleanup:', jobCleanup.nextInvocation()?.toString());
 
-    // --- DB Vacuum ---
-    const cronVacuum = getCron('CRON_DB_VACUUM_TIME');
-    const jobVacuum = scheduleJob({ rule: cronVacuum, tz: TZ }, () => {
+    schedule('DB vacuum', 'CRON_DB_VACUUM_TIME', () => {
         console.log('DB vacuum fired at:', new Date());
         dbclean.vacuumDatabases();
     });
-    console.log('Next scheduled DB vacuum:', jobVacuum.nextInvocation()?.toString());
 
-    // --- API DB Cleanup ---
     if (process.env.ENABLE_ATTENDANCE_API === 'true') {
-        const cronApiCleanup = getCron('CRON_API_DB_CLEANUP_TIME');
-        const jobApiCleanup = scheduleJob({ rule: cronApiCleanup, tz: TZ }, () => {
+        schedule('API DB cleanup', 'CRON_API_DB_CLEANUP_TIME', () => {
             console.log('API DB cleanup fired at:', new Date());
             apiDBTools.cleanAbsences();
             apiDBTools.vacuumDatabases();
         });
-        console.log('Next scheduled API DB cleanup:', jobApiCleanup.nextInvocation()?.toString());
     }
 
-    // --- Raid Report ---
     if (process.env.RAID_DAY_REPORTS_ENABLED === 'true') {
-        const cronRaid = getCron('CRON_RAID_REPORT_TIME');
-        const jobRaid = scheduleJob({ rule: cronRaid, tz: TZ }, async () => {
+        schedule('Raid report', 'CRON_RAID_REPORT_TIME', async () => {
             console.log('Raid report triggered at:', new Date());
 
             const absenceDBHelper = new DataDisplayTools();
@@ -107,7 +105,6 @@ function scheduleJobsAfterReady() {
                 }
             }
         });
-        console.log('Next scheduled Raid report:', jobRaid.nextInvocation()?.toString());
     }
 }
 
