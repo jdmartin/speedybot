@@ -6,7 +6,7 @@ on:
         description: Architecture to build
         type: choice
         options: [arm64, amd64]
-        default: arm64
+        default: amd64
 
 jobs:
   build-and-push:
